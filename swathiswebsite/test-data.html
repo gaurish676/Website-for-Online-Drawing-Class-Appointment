@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Form Submissions - Admin Panel</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Admin Panel Styles */
+        body {
+            background: #f5f5f5;
+            font-family: 'Poppins', Arial, sans-serif;
+        }
+
+        .admin-container {
+            max-width: 1000px;
+            margin: 2em auto;
+            padding: 2em;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .admin-header {
+            text-align: center;
+            margin-bottom: 2em;
+            border-bottom: 2px solid #00796b;
+            padding-bottom: 1em;
+        }
+
+        .admin-header h1 {
+            color: #004d40;
+            font-family: 'Pacifico', cursive;
+            font-size: 2.5em;
+            margin: 0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1em;
+            margin-bottom: 2em;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #e0f2f1 0%, #ffffff 100%);
+            padding: 1.5em;
+            border-radius: 12px;
+            text-align: center;
+            border-left: 4px solid #00796b;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: 700;
+            color: #004d40;
+            display: block;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .refresh-btn {
+            background: #00796b;
+            color: white;
+            border: none;
+            padding: 0.8em 2em;
+            border-radius: 25px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 2em;
+            display: block;
+            width: 200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .refresh-btn:hover {
+            background: #004d40;
+            transform: scale(1.05);
+        }
+
+        .submissions-list {
+            display: grid;
+            gap: 1em;
+        }
+
+        .submission-card {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 1.5em;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease;
+        }
+
+        .submission-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .submission-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1em;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 0.5em;
+        }
+
+        .submission-name {
+            font-weight: 700;
+            color: #004d40;
+            font-size: 1.2em;
+        }
+
+        .submission-date {
+            color: #666;
+            font-size: 0.9em;
+            font-family: monospace;
+        }
+
+        .submission-email {
+            color: #00796b;
+            font-weight: 600;
+            margin-bottom: 1em;
+            display: block;
+        }
+
+        .submission-message {
+            color: #333;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            padding: 2em;
+            background: #f9f9f9;
+            border-radius: 12px;
+        }
+
+        .timestamp {
+            font-size: 0.8em;
+            color: #999;
+            margin-top: 1em;
+            text-align: right;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-texture"></div>
+
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1>Form Submissions Dashboard</h1>
+            <p>Real-time view of all contact form submissions</p>
+        </div>
+
+        <button class="refresh-btn" onclick="loadSubmissions()">🔄 Refresh Data</button>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-number" id="total-count">0</span>
+                <div class="stat-label">Total Submissions</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="today-count">0</span>
+                <div class="stat-label">Today's Submissions</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="last-submission">-</span>
+                <div class="stat-label">Last Submission</div>
+            </div>
+        </div>
+
+        <div id="submissions-container" class="submissions-list">
+            <div class="empty-state">No submissions yet. Submit a form on the main website to see data here.</div>
+        </div>
+
+        <div class="timestamp" id="last-update">Last updated: Never</div>
+    </div>
+
+    <script>
+        // Format date function
+        function formatDate(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleString();
+        }
+
+        function formatTimeAgo(isoString) {
+            const date = new Date(isoString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMs / 3600000);
+            const diffDays = Math.floor(diffMs / 86400000);
+
+            if (diffMins < 1) return 'Just now';
+            if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+            if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+            return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+        }
+
+        async function loadSubmissions() {
+            try {
+                const response = await fetch('db.json');
+                if (!response.ok) {
+                    throw new Error('Failed to load database');
+                }
+
+                const data = await response.json();
+                const submissions = data.submissions || [];
+
+                // Update stats
+                document.getElementById('total-count').textContent = submissions.length;
+
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const todaySubmissions = submissions.filter(s => new Date(s.timestamp) >= today);
+                document.getElementById('today-count').textContent = todaySubmissions.length;
+
+                if (submissions.length > 0) {
+                    const lastSub = submissions[submissions.length - 1];
+                    document.getElementById('last-submission').textContent = formatDate(lastSub.timestamp);
+                } else {
+                    document.getElementById('last-submission').textContent = '-';
+                }
+
+                // Update last update time
+                document.getElementById('last-update').textContent = `Last updated: ${new Date().toLocaleString()}`;
+
+                // Render submissions
+                const container = document.getElementById('submissions-container');
+                container.innerHTML = '';
+
+                if (submissions.length === 0) {
+                    container.innerHTML = '<div class="empty-state">No submissions yet. Submit a form on the main website to see data here.</div>';
+                    return;
+                }
+
+                // Reverse to show newest first
+                submissions.reverse().forEach(submission => {
+                    const card = document.createElement('div');
+                    card.className = 'submission-card';
+
+                    card.innerHTML = `
+            <div class="submission-header">
+              <div>
+                <span class="submission-name">${escapeHtml(submission.name)}</span>
+                <span class="submission-email">${submission.email}</span>
+              </div>
+              <div>
+                <div class="submission-date">${formatTimeAgo(submission.timestamp)}</div>
+                <div style="font-size: 0.8em; color: #999; text-align: right;">${formatDate(submission.timestamp)}</div>
+              </div>
+            </div>
+            <div class="submission-message">${escapeHtml(submission.message)}</div>
+          `;
+
+                    container.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error('Error loading submissions:', error);
+                document.getElementById('submissions-container').innerHTML =
+                    '<div class="empty-state" style="border: 2px solid #d32f2f; color: #d32f2f;">Error loading data. Make sure db.json exists and is accessible.</div>';
+            }
+        }
+
+        // Helper function to escape HTML
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Load submissions on page load
+        loadSubmissions();
+
+        // Auto-refresh every 30 seconds
+        setInterval(loadSubmissions, 30000);
+    </script>
+</body>
+
+</html>
